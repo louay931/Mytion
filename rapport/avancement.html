@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Point d'avancement</title>
+<style>
+  @page { size: A4; margin: 20mm 20mm 20mm 20mm; }
+  body { font-family: "DejaVu Serif", serif; font-size: 11pt; line-height: 1.5; color:#1b1b1b; background:#fff; margin:0; text-align: justify; }
+  h1, h2 { font-family: "DejaVu Sans", sans-serif; color:#1f5fa8; text-align:left; }
+  h1 { font-size: 17pt; margin: 0 0 4pt; }
+  h2 { font-size: 12.5pt; margin: 16pt 0 5pt; border-bottom: 1px solid #c9d3df; padding-bottom: 2pt; }
+  .entete { border-bottom: 2px solid #1f5fa8; padding-bottom: 8pt; margin-bottom: 10pt; }
+  .meta { font-family: "DejaVu Sans", sans-serif; font-size: 9.5pt; color:#444; }
+  p { margin: 0 0 7pt; }
+  ul { margin: 0 0 7pt; padding-left: 18pt; }
+  li { margin-bottom: 3pt; }
+  table { border-collapse: collapse; width: 100%; font-family: "DejaVu Sans", sans-serif; font-size: 9.5pt; text-align:left; }
+  th, td { border: 1px solid #c9d3df; padding: 4pt 6pt; vertical-align: top; }
+  th { background:#e4ecf6; }
+  .ok { color:#2a9d8f; font-weight: bold; }
+  .enc { color:#e09f3e; font-weight: bold; }
+  .af { color:#888; font-weight: bold; }
+  .ia { background:#fdf1f2; border-left: 4px solid #d1495b; padding: 6pt 10pt; font-size: 9.5pt; margin-top: 14pt; }
+  .biblio li { font-size: 9.5pt; text-align:left; }
+</style>
+</head>
+<body>
+
+<div class="entete">
+  <h1>Comment un avion sait-il où il est et à quelle vitesse il vole&nbsp;?</h1>
+  <div class="meta">Projet d'approfondissement — sujet libre · <b>Point d'avancement n°1</b><br>
+  Noah · Louay · Mohamed — Professeur encadrant&nbsp;: [à compléter] — Octobre 2026</div>
+</div>
+
+<h2>1. Le sujet</h2>
+<p>Un avion vole souvent sans repère visuel (nuit, nuages, océan). Il doit pourtant connaître en permanence sa <b>vitesse par rapport à l'air</b>, son <b>altitude</b>, son <b>attitude</b> (inclinaison) et sa <b>position</b>. Nous voulons étudier les capteurs qui lui permettent de le faire&nbsp;: la sonde Pitot, l'altimètre barométrique, la centrale inertielle et le GPS.</p>
+<p><b>Problématique&nbsp;:</b> comment combiner des capteurs imparfaits pour obtenir une information fiable, et que se passe-t-il quand l'un d'eux se trompe&nbsp;?</p>
+
+<h2>2. Premières notions comprises</h2>
+<ul>
+  <li><b>Sonde Pitot</b>&nbsp;: elle mesure la différence entre la pression totale et la pression statique. Par Bernoulli, cette différence vaut ½ρv², ce qui donne la vitesse.</li>
+  <li><b>Altimètre</b>&nbsp;: la pression baisse quand on monte (environ 1 hPa tous les 8 m près du sol). L'altimètre est donc un baromètre gradué en mètres ou en pieds.</li>
+  <li><b>Centrale inertielle</b>&nbsp;: des accéléromètres et des gyroscopes. En intégrant les mesures, on obtient l'orientation, la vitesse et la position, mais l'erreur s'accumule avec le temps (dérive).</li>
+  <li><b>GPS</b>&nbsp;: il ne dérive pas mais peut être brouillé. Il sert à corriger la centrale inertielle.</li>
+</ul>
+
+<h2>3. Plan prévisionnel</h2>
+<ul>
+  <li>Introduction&nbsp;: pourquoi un avion doit mesurer sa vitesse, son altitude et sa position</li>
+  <li>État de l'art&nbsp;: anémobarométrie (Pitot, altimètre), navigation inertielle (MEMS, gyrolaser), GPS</li>
+  <li>Partie spécifique&nbsp;: fusion des capteurs, redondance, cas de l'accident AF447 (2009)</li>
+  <li>Chaîne de mesure&nbsp;: mini-centrale sur Arduino</li>
+  <li>Discussion, conclusion, bibliographie</li>
+</ul>
+
+<h2>4. Chaîne de mesure envisagée</h2>
+<p>Une petite «&nbsp;centrale avion&nbsp;» sur Arduino avec un <b>MPU6050</b> (accéléromètre + gyroscope), un <b>BMP280</b> (pression → altitude) et un <b>capteur Pitot MPXV7002DP</b> (vitesse de l'air avec un ventilateur ou un sèche-cheveux). Objectif&nbsp;: mesurer une altitude, une vitesse d'air, et montrer la dérive de la centrale inertielle.</p>
+
+<h2>5. Où on en est</h2>
+<table>
+  <tr><th>Tâche</th><th>État</th><th>Qui</th></tr>
+  <tr><td>Choix du sujet et problématique</td><td class="ok">Fait</td><td>Tous</td></tr>
+  <tr><td>Validation du sujet par l'enseignant</td><td class="enc">En cours</td><td>Tous</td></tr>
+  <tr><td>Recherches sur la sonde Pitot et l'altimètre</td><td class="enc">En cours</td><td>[à répartir]</td></tr>
+  <tr><td>Recherches sur la centrale inertielle et le GPS</td><td class="enc">En cours</td><td>[à répartir]</td></tr>
+  <tr><td>Étude de l'accident AF447</td><td class="af">À faire</td><td>[à répartir]</td></tr>
+  <tr><td>Commande du matériel et montage</td><td class="af">À faire</td><td>[à répartir]</td></tr>
+  <tr><td>Rédaction du rapport et présentation</td><td class="af">À faire</td><td>Tous</td></tr>
+</table>
+
+<h2>6. Premières sources</h2>
+<ul class="biblio">
+  <li>FAA, <i>Pilot's Handbook of Aeronautical Knowledge</i>, FAA-H-8083-25C, chap. 8 « Flight Instruments », 2023.</li>
+  <li>BEA, <i>Rapport final sur l'accident du vol AF 447 Rio de Janeiro – Paris</i>, juillet 2012.</li>
+  <li>Datasheets&nbsp;: InvenSense MPU-6050, Bosch BMP280, NXP MPXV7002.</li>
+</ul>
+
+<div class="ia"><b>Usage de l'IA&nbsp;:</b> ce point d'avancement a été mis en forme avec l'aide d'un outil d'IA (Claude). [À préciser par le groupe.]</div>
+
+</body>
+</html>
