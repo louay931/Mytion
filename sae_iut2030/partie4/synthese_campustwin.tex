@@ -1,0 +1,460 @@
+% !TEX program = pdflatex
+% =====================================================================
+%  Synthèse de projet SAE S5 — « CampusTwin »
+%  BOUBAYA Louay — GUARISE--PRELLER Ariel — POIRE Noah
+%  GEII — IUT de Cergy-Pontoise (site de Sarcelles)
+% =====================================================================
+\documentclass[10pt,a4paper]{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[french]{babel}
+\usepackage{lmodern}
+\usepackage[a4paper,top=1.5cm,bottom=1.4cm,left=1.45cm,right=1.45cm,headsep=0.35cm]{geometry}
+\usepackage{xcolor}
+\usepackage{titlesec}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{tabularx}
+\usepackage{enumitem}
+\usepackage{float}
+\usepackage{fancyhdr}
+\usepackage{amsmath}
+\usepackage{eurosym}
+\usepackage{caption}
+\usepackage{tikz}
+\usetikzlibrary{positioning,arrows.meta,fit,backgrounds,calc}
+\usepackage[colorlinks=true,linkcolor=bleucy,urlcolor=bleucy,citecolor=bleucy]{hyperref}
+
+% ---------- Couleurs ----------
+\definecolor{bleucy}{RGB}{20,60,120}
+\definecolor{vertok}{RGB}{30,110,60}
+\definecolor{grisleg}{RGB}{120,120,120}
+\definecolor{fpA}{RGB}{50,80,200}     % FP1 Acquérir (bleu)
+\definecolor{fpT}{RGB}{220,130,30}    % FP2 Traiter (orange)
+\definecolor{fpC}{RGB}{150,20,70}     % FP3 Commander (violet)
+\definecolor{fpI}{RGB}{40,160,60}     % FP4 Informer (vert)
+
+% ---------- Titres de section ----------
+\titleformat{\section}{\normalfont\Large\bfseries\color{bleucy}}{\thesection.}{0.6em}{}
+\titleformat{\subsection}{\normalfont\large\bfseries\color{bleucy!85}}{\thesubsection}{0.6em}{}
+\titlespacing*{\section}{0pt}{1.1ex plus .3ex minus .2ex}{0.6ex}
+\titlespacing*{\subsection}{0pt}{0.8ex plus .2ex}{0.4ex}
+
+% ---------- En-têtes / pieds ----------
+\pagestyle{fancy}
+\fancyhf{}
+\renewcommand{\headrulewidth}{0.4pt}
+\renewcommand{\headrule}{\hbox to\headwidth{\color{bleucy}\leaders\hrule height \headrulewidth\hfill}}
+\lhead{\footnotesize\color{bleucy}\textbf{CampusTwin} — Jumeau numérique d'une salle de l'IUT}
+\rhead{\footnotesize\color{bleucy}Synthèse SAE S5 — GEII}
+\cfoot{\footnotesize\thepage}
+
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{0.5ex}
+\renewcommand{\arraystretch}{1.2}
+\setlist{nosep}
+
+\newcommand{\retenu}[1]{\textcolor{vertok}{\textbf{#1}}}
+\newcommand{\oui}{\textcolor{vertok}{\textbf{Oui}}}
+\newcommand{\COtwo}{CO\textsubscript{2}}
+\addto\captionsfrench{\renewcommand{\tablename}{Tableau}}
+\captionsetup{labelsep=endash,font=small,labelfont=sc}
+\newcolumntype{L}{>{\raggedright\arraybackslash}X}
+\newcolumntype{P}[1]{>{\raggedright\arraybackslash}p{#1}}
+
+\begin{document}
+
+% =====================================================================
+%  TITRE
+% =====================================================================
+\thispagestyle{empty}
+\begin{center}
+  {\color{grisleg}\small IUT de Cergy-Pontoise (site de Sarcelles) — Département GEII}\\[0.3em]
+  {\color{bleucy}\rule{0.85\linewidth}{1.2pt}}\\[0.5em]
+  {\LARGE\bfseries\color{bleucy} Synthèse de projet : CampusTwin}\\[0.2em]
+  {\large Jumeau numérique d'une salle de l'IUT — BUT 3, semestre 5}\\[0.5em]
+  {\color{bleucy}\rule{0.85\linewidth}{1.2pt}}\\[0.6em]
+  {\large\bfseries BOUBAYA Louay \;\textbullet\; GUARISE-{}-PRELLER Ariel \;\textbullet\; POIRE Noah}\\[0.3em]
+  {\small\color{grisleg} 15 octobre 2026}
+\end{center}
+
+% =====================================================================
+\section{Choix du projet}
+% =====================================================================
+Notre première idée était une salle connectée avec des capteurs de \COtwo{} et un émargement par badge.
+L'équipe pédagogique l'a trouvée trop classique, nous l'avons donc retravaillée à partir de l'état de l'art
+(partie~\ref{sec:etat}).
+
+Le projet s'appelle maintenant CampusTwin. Le but est de faire un jumeau numérique d'une salle de l'IUT,
+c'est-à-dire une copie numérique de la salle mise à jour en temps réel par des capteurs. Le système compte
+les personnes présentes, mesure la qualité de l'air et prévoit les heures suivantes. Il peut ainsi aérer,
+préchauffer ou couper le chauffage avant qu'il y ait un problème. Aucune caméra n'est utilisée.
+
+Nous sommes partis de trois constats :
+\begin{itemize}[leftmargin=1.3em,label=---]
+  \item Énergie. Les bâtiments universitaires de plus de 1\,000\,m\textsuperscript{2} doivent baisser leur
+  consommation de 40\,\% d'ici 2030
+  (\href{https://opera-energie.com/decret-tertiaire-batiments-scolaires/}{décret tertiaire}). Le chauffage et
+  l'éclairage suivent pourtant des horaires fixes, même quand les salles sont vides. Dans une étude sur plus de
+  30 universités britanniques, les salles de cours ne sont occupées
+  qu'\href{https://www.timeshighereducation.com/node/744086}{environ 20\,\% du temps}.
+  \item Qualité de l'air. Au-dessus de 800\,ppm de \COtwo, l'aération est insuffisante
+  (\href{https://www.isere.gouv.fr/index.php/contenu/telechargement/64219/422188/file/Rep\%C3\%A8res\%20pour\%20l'a\%C3\%A9ration\%20des\%20locaux\%20scolaires\%20-\%20Juillet\%202022.pdf}{HCSP, repères 2022}).
+  Dans des écoles parisiennes, 25\,\% des mesures étaient entre 1\,600 et 3\,000\,ppm
+  (\href{https://www.airparif.asso.fr/sites/default/files/document_publication/Aerons_Synthese_Airparif.pdf}{Airparif, 2021}),
+  alors que le \COtwo{} et la ventilation ont un effet sur les capacités cognitives
+  (\href{https://pubmed.ncbi.nlm.nih.gov/26502459/}{Allen et al., 2016}).
+  \item Présence. Une signature ne prouve pas que l'étudiant reste en cours. Pour nous qui sommes alternants,
+  le CFA doit pourtant pouvoir justifier la présence réelle du début à la fin des cours
+  (\href{https://www.centre-inffo.fr/helpie_faq/comment-un-cfa-peut-il-controler-et-justifier-de-la-participation-des-apprentis-a-des-sessions-de-travail-en-autonomie-sur-des-projets-le-contre-emargement-dune-feuille-de-presence-est-il-s}{Centre Inffo}).
+\end{itemize}
+
+\textbf{Problématique :} comment une salle peut-elle savoir qui est présent et dans quel air, puis agir
+d'elle-même avant que les problèmes arrivent, sans surveiller les personnes ?
+
+Par rapport à ce qui existe déjà, notre projet apporte quatre choses :
+\begin{enumerate}[leftmargin=1.5em]
+  \item Vérifier la présence sans caméra. Un capteur thermique à la porte compte les passages et on les compare
+  aux badges. On voit si quelqu'un entre sans badger, ou si un badge est passé sans que personne n'entre.
+  \item Compter les personnes avec plusieurs capteurs (thermique, radar, \COtwo), car un seul capteur se trompe
+  trop souvent.
+  \item Utiliser l'emploi du temps pour préparer la salle avant le cours, et afficher un conseil d'aération au
+  bon moment plutôt qu'une alarme quand il est déjà trop tard.
+  \item En piste exploratoire, détecter la présence avec le signal Wi-Fi, ce que permet la norme IEEE 802.11bf.
+\end{enumerate}
+
+Les automates de bâtiment gèrent déjà la ventilation dans certains bâtiments. Nous ne cherchons pas à les
+remplacer : notre serveur leur envoie des consignes en Modbus TCP, et c'est l'automate qui commande les
+équipements. Le projet touche les quatre thématiques proposées : Industrie 4.0 (jumeau numérique, automate),
+IA et IoT (capteurs, prévision), AR (données affichées sur tablette) et Université du futur (présence, aide pour
+trouver une salle).
+
+% =====================================================================
+\section{État de l'art}\label{sec:etat}
+% =====================================================================
+Nous avons étudié plus de 25 projets, produits, articles et textes officiels, classés en 9 thèmes. Le
+Tableau~\ref{tab:etat} donne pour chaque thème ce qui existe, ses limites, et ce que nous en avons retenu pour
+notre projet (en vert).
+
+\begin{table}[!t]
+\centering
+\footnotesize
+\renewcommand{\arraystretch}{1.08}
+\begin{tabularx}{\linewidth}{>{\bfseries\raggedright\arraybackslash}p{1.6cm} L P{3.0cm} P{3.4cm}}
+\toprule
+\textbf{Thème} & \textbf{Ce qui existe} & \textbf{Limites} & \textbf{Ce qu'on en retient}\\
+\midrule
+Jumeau numérique &
+\href{https://www.ifm.eng.cam.ac.uk/research/asset-management/past-research/cdbb-digital-twin/}{West Cambridge}
+(maquette BIM, maintenance prédictive) ; \href{https://itc.scix.net/paper/79}{Université de Turin} (3 salles,
+\COtwo{} relié à une maquette BIM) ; \href{https://dcp.ufl.edu/?p=183275}{Siemens Building X} ;
+\href{https://ec-3.org/publication/ec32024_259/}{ChatTwin} (Cambridge, 2024, questions au jumeau en langage naturel) &
+Projets lourds, portés par des industriels, qui ne s'occupent pas des personnes &
+\retenu{Jumeau simple} dans le navigateur, décrit avec le format ouvert
+\href{https://github.com/brickschema/brick}{Brick Schema} (utilisé par Schneider et Johnson Controls) \\ \addlinespace[3pt]
+Automates de bâtiment &
+GTB en KNX ou BACnet qui règlent la ventilation sur le \COtwo{} ; boîtier présence + \COtwo{}
+(\href{https://www.knxtoday.com/2023/02/45412/theben-offers-clean-air-for-healthy-learning-with-theprema-p360-knx-multi\%EF\%BF\%BC.html}{Theben thePrema P360}) ;
+suivi du \COtwo{} de salles universitaires par KNX
+(\href{https://public-pages-files-2025.frontiersin.org/journals/built-environment/articles/10.3389/fbuil.2025.1688582/pdf}{Frontiers, 2025}) &
+Présence en oui/non, horaires réglés à la main, pas de lien avec l'émargement &
+\retenu{Garder l'automate} et lui envoyer des consignes en Modbus TCP (OPC UA en option) \\ \addlinespace[3pt]
+Qualité de l'air &
+\href{https://partners.thethingsindustries.com/devices/nexelec-carbon--air-quality/}{Nexelec Carbon}, environ 200 capteurs
+\href{https://www.echodumardi.com/politiqueetterritoire/carpentras-200-capteurs-mesurent-le-renouvellement-de-lair-dans-les-ecoles/?print=pdf}{à Carpentras} ;
+afficher le \COtwo{} fait ouvrir les fenêtres plus souvent
+(\href{https://orbit.dtu.dk/en/publications/use-of-visual-cosub2sub-feedback-as-a-retrofit-solution-for-impro/}{Wargocki, 2015}),
+mais les gens finissent par ne plus regarder le voyant
+(\href{https://www.aivc.org/resource/application-strategies-and-effectiveness-co2-signal-lights-improving-indoor-air-quality}{étude autrichienne}) &
+L'alerte arrive quand l'air est déjà mauvais, et un voyant toujours allumé lasse &
+\retenu{Conseil au bon moment} sur un écran à la porte (« aérez 5 min à la pause ») et indice de risque de
+contamination calculé avec le \COtwo{} (\href{https://stacks.cdc.gov/view/cdc/192288}{Rudnick et Milton, 2003}) \\ \addlinespace[3pt]
+Prédiction &
+Prévision du \COtwo{} d'une salle de cours par IA, le LSTM donne les meilleurs résultats
+(\href{https://scholarworks.indianapolis.iu.edu/items/a0e0b739-c1c8-4e6a-8aba-f47bcb3b0d83}{Taheri, 2021} ;
+\href{https://scholarx.skku.edu/item/89c23792-a447-4da5-8891-b5c778e9972b}{Liang, 2024}) ; en simulation, régler le
+chauffage selon l'occupation économise 13\,\% (présence) à 23\,\% (comptage) d'énergie
+(\href{https://www.pnnl.gov/publications/energy-savings-occupancy-based-controls-office-buildings}{PNNL}) &
+Prototypes de recherche, sans emploi du temps ni comptage réel &
+\retenu{Prévoir avec l'emploi du temps} et le nombre réel de personnes, pour chauffer en fonction des cours \\ \addlinespace[3pt]
+Comptage sans caméra &
+\href{https://www.butlr.com/articles/implement-privacy-people-counting-with-camera-free-thermal-sensors-f43eda3d}{Butlr}
+(thermique, commercial) ; capteur thermique au-dessus de la porte
+(\href{https://openaccess.thecvf.com/content_CVPRW_2020/papers/w6/Cokbas_Low-Resolution_Overhead_Thermal_Tripwire_for_Occupancy_Estimation_CVPRW_2020_paper.pdf}{Boston Univ., 2020}) ;
+thermique + PIR, 98 à 100\,\% de détection
+(\href{https://sites.ucmerced.edu/files/wdu/files/23buildsys_todos.pdf}{UC Merced, 2023}) ; avec le \COtwo{} seul,
+le nombre exact n'est bon que 15\,\% du temps en salle occupée
+(\href{https://userpages.cs.umbc.edu/kdas1/papers/UBICOMP_perccs.pdf}{PerCSS}) &
+Chaque capteur a ses défauts : foule à la porte, personnes immobiles &
+\retenu{Combiner trois capteurs} : thermique à la porte, radar (qui voit aussi une personne immobile) et \COtwo \\ \addlinespace[3pt]
+Wi-Fi comme capteur &
+Norme \href{https://people.freebsd.org/~adrian/net80211/80211bf-2025.pdf}{IEEE 802.11bf} approuvée en mai 2025 ;
+détection de présence par Wi-Fi sur ESP32
+(\href{https://components.espressif.com/components/espressif/esp_wifi_sensing/versions/0.1.1~3/readme}{Espressif}) ;
+CY a installé un \href{https://e.huawei.com/cn/videolist?page=21}{réseau Wi-Fi 7} &
+La présence marche bien, le comptage n'est pas encore validé &
+\retenu{Piste à tester} : présence par Wi-Fi, comparée au radar \\ \addlinespace[3pt]
+Émargement &
+\href{https://hub.regents.ac.uk/students/news/detail/327/seats-student-attendance-tap-i}{SEAtS} (UCL, Nottingham :
+carte étudiante, balises BLE, emploi du temps) ; \href{https://www.lafabriquedunet.fr/logiciel/edusign}{Edusign}
+(QR code qui change \href{https://www.ludomag.com/?p=36572}{toutes les 5\,s}) ;
+\href{https://dailyillini.com/news-stories/2020/01/30/campus-bluetooth-attendance-tracking-raises-debate/}{SpotterEDU}
+(BLE, critiqué pour la vie privée) &
+Un badge ne prouve pas que l'étudiant reste ; suivre les téléphones est intrusif &
+\retenu{Un passage = un badge}, à l'entrée et à la sortie, avec une attestation par demi-journée pour le CFA \\ \addlinespace[3pt]
+Énergie et usage &
+Décret \href{https://rt-re-batiment.developpement-durable.gouv.fr/IMG/pdf/guide_bacs_janvier_2026.pdf}{BACS} :
+automatisation obligatoire d'ici 2030 au-dessus de 70\,kW ; les thermostats connectés repèrent une fenêtre
+ouverte quand la température chute
+(\href{https://www.warmup.com/warmupedia/questions/open-window-function}{5\,°C en 15\,min}) &
+La gestion technique suit des horaires et ne connaît pas l'usage réel &
+\retenu{Fenêtre ouverte, salle vide} : on coupe, et un bilan d'occupation aide à regrouper les cours \\ \addlinespace[3pt]
+Confort et éthique &
+Régler le chauffage avec les votes des occupants (\href{https://docs.lib.purdue.edu/dissertations/AAI30502776}{Purdue}) ;
+l'\href{https://fpf.org/blog/red-lines-under-eu-ai-act-unpacking-the-prohibition-of-emotion-recognition-in-the-workplace-and-education-institutions/}{AI Act}
+interdit la reconnaissance d'émotions dans l'enseignement &
+Confort décidé par un thermostat ; les caméras « intelligentes » posent problème &
+\retenu{Vote de confort} par QR code ; pas de caméra ni de biométrie (RGPD, AI Act) \\ \addlinespace[3pt]
+\bottomrule
+\end{tabularx}
+\caption{État de l'art par thème et ce que nous en retenons pour CampusTwin.}
+\label{tab:etat}
+\end{table}
+
+Aucune des solutions trouvées ne fait plus de deux de ces fonctions à la fois (Tableau~\ref{tab:fonctions}).
+
+\begin{table}[!t]
+\centering
+\footnotesize
+\renewcommand{\arraystretch}{1.05}
+\begin{tabular}{lcccccc}
+\toprule
+\textbf{Solution} & \textbf{Air} & \textbf{Comptage} & \textbf{Présence vérifiée} & \textbf{Prévision} & \textbf{Intrus} & \textbf{3D / AR}\\
+\midrule
+Université de Turin & Oui & / & / & / & / & Oui \\
+Nexelec Carbon & Oui & / & / & / & / & / \\
+Études de prévision du \COtwo & Oui & / & / & Oui & / & / \\
+Butlr & / & Oui & / & / & / & / \\
+SEAtS, Edusign & / & / & En partie & / & / & / \\
+Automates de bâtiment (GTB) & Oui & / & / & / & En partie & / \\
+Alarme anti-intrusion & / & / & / & / & Oui & / \\
+\midrule
+\retenu{CampusTwin} & \oui & \oui & \oui & \oui & \oui & \oui \\
+\bottomrule
+\end{tabular}
+\caption{Fonctions couvertes par chaque solution.}
+\label{tab:fonctions}
+\end{table}
+
+% =====================================================================
+\section{Matériel et modules}
+% =====================================================================
+Pour le prototype, nous équipons une seule salle (Figure~\ref{fig:archi}). Le matériel à acheter coûte environ
+300\,\euro. L'automate et le serveur (un Raspberry Pi de l'IUT ou un vieux PC) viennent de l'IUT. Les capteurs
+sont sur un réseau Wi-Fi à part, créé par un routeur, pour ne pas dépendre du réseau de la fac. Nous avons déjà
+testé nos cartes étudiantes avec un téléphone : ce sont des MIFARE DESFire EV3, lisibles par un lecteur PN532.
+
+Le Tableau~\ref{tab:materiel} résume le matériel retenu (la liste complète avec les références est dans la
+proposition de matériel jointe).
+
+\subsection{Partie logicielle}
+\begin{itemize}[leftmargin=1.3em,label=---]
+  \item Programme des cartes (C++). Mesures, comptage des passages avec un petit réseau de neurones (TensorFlow
+  Lite Micro), lecture des badges et écran.
+  \item Comptage et présence (Python). On combine porte, radar et \COtwo. Chaque passage doit avoir un badge à
+  $\pm$10\,s près, sinon on le signale.
+  \item Prévision. \COtwo{} et occupation à 30–60\,min. On commence par une régression, puis un LSTM si on a assez
+  de données.
+  \item Jumeau 3D (Three.js) et AR (WebXR). Rien à installer, on scanne un QR code sur la porte.
+  \item Liaison avec l'automate. Le serveur écrit les consignes en Modbus TCP. L'automate garde la main et passe
+  en mode de repli si le serveur ne répond plus.
+  \item À tester si on a le temps. Assistant en langage naturel (« une salle libre et calme à 14\,h ? ») et
+  présence par Wi-Fi.
+  \item Données personnelles. Pas de caméra, numéros de carte chiffrés, accès réservé aux enseignants, avis du DPO
+  de l'université.
+\end{itemize}
+
+\begin{figure}[H]
+\centering
+\resizebox{0.97\linewidth}{!}{%
+\begin{tikzpicture}[
+    >={Stealth[scale=1.1]},
+    font=\sffamily\footnotesize,
+    block/.style={draw, thick, rounded corners=2mm, align=center, minimum width=3.9cm, inner sep=1.6mm},
+    sensor/.style={block, fill=blue!10, draw=blue!70!black},
+    mcu/.style={block, fill=orange!15, draw=orange!80!black},
+    actuator/.style={block, fill=purple!10, draw=purple!70!black},
+    app/.style={block, fill=green!15, draw=green!60!black},
+    box/.style={draw, dashed, thick, inner sep=3mm, rounded corners=3mm},
+    line/.style={draw, ->}
+]
+\node[sensor] (salle) {\textbf{Capteurs de la salle}\\XIAO ESP32S3\\SCD-41 (\COtwo), radar LD2410C\\\textit{AHT20 près de la fenêtre}};
+\node[sensor, below=1.0cm of salle] (porte) {\textbf{Borne de porte}\\XIAO ESP32S3\\MLX90640 (passages)\\PN532 (badge), écran e-paper};
+\coordinate (milieu) at ($(salle.east)!0.5!(porte.east)$);
+\node[mcu, right=2.6cm of milieu, anchor=west] (srv) {\textbf{Serveur}\\Raspberry Pi ou vieux PC\\\textit{MQTT, base de données}\\\textit{Comptage, prévision}\\\textit{Règles et alertes}};
+\node[actuator, below=1.4cm of srv] (api) {\textbf{Automate S7-1200}\\Ventilateur, voyants 24\,V\\\textit{Manu/Auto, arrêt d'urgence}};
+\node[app, right=2.6cm of srv, yshift=1.55cm] (jum) {\textbf{Jumeau 3D + AR}\\\textit{Navigateur (WebXR)}};
+\node[app, right=2.6cm of srv] (tdb) {\textbf{Tableau de bord}\\\textit{Énergie, occupation}};
+\node[app, right=2.6cm of srv, yshift=-1.55cm] (att) {\textbf{Attestation de présence}\\\textit{Par demi-journée (CFA)}};
+\begin{scope}[on background layer]
+  \node[box, draw=blue!50, fit=(salle)(porte)] (gs) {};
+  \node[box, draw=green!50!black, fit=(jum)(att)] (gi) {};
+\end{scope}
+\node[above right, text=blue!70!black, font=\sffamily\bfseries] at (gs.north west) {SALLE};
+\node[above right, text=green!50!black, font=\sffamily\bfseries] at (gi.north west) {INTERFACES};
+\draw[line] (salle.east) -- node[above, font=\sffamily\scriptsize] {Wi-Fi (MQTT)} (salle.east -| srv.west);
+\draw[line] ([yshift=2mm]porte.east) -- node[above, font=\sffamily\scriptsize] {passages, badges} ([yshift=2mm]porte.east -| srv.west);
+\draw[line] ([yshift=-2mm]porte.east -| srv.west) -- node[below, font=\sffamily\scriptsize] {conseils (écran)} ([yshift=-2mm]porte.east);
+\draw[line, <->, purple!70!black] (srv) -- node[right, font=\sffamily\scriptsize\bfseries] {Modbus TCP} (api);
+\draw[line] (srv.east) -- ++(0.8,0) |- node[above, pos=0.75, font=\sffamily\scriptsize] {HTTP} (jum.west);
+\draw[line] (srv.east) -- (tdb.west);
+\draw[line] (srv.east) -- ++(0.8,0) |- (att.west);
+\end{tikzpicture}
+}
+\caption{Architecture globale : les capteurs de la salle et la borne de porte (bleu, FP1 Acquérir) envoient leurs
+mesures au serveur (orange, FP2 Traiter), qui commande l'automate en Modbus TCP (violet, FP3 Commander) et alimente
+les interfaces (vert, FP4 Informer).}
+\label{fig:archi}
+\end{figure}
+
+\begin{table}[H]
+\centering
+\footnotesize
+\renewcommand{\arraystretch}{1.05}
+\begin{tabularx}{\linewidth}{>{\bfseries}l P{4.4cm} L r}
+\toprule
+\textbf{Module} & \textbf{Composant} & \textbf{Rôle} & \textbf{Prix}\\
+\midrule
+Cartes & 2 × Seeed XIAO ESP32S3 (+ 2 en option) & Une pour la salle, une pour la porte (+ 2 pour l'essai Wi-Fi) & 18\,\euro \\
+Air & Adafruit SCD-41 (Sensirion) & \COtwo, température, humidité & 60\,\euro \\
+Fenêtre & AHT20 + BMP280 (déjà en notre possession) & Repère vite la chute de température d'une fenêtre ouverte & 0\,\euro \\
+Porte & Caméra thermique MLX90640 (32×24 pixels) & Compte les passages et leur sens, sans voir les visages & 85\,\euro \\
+Présence & Radar 24\,GHz HLK-LD2410C & Voit une présence même immobile (intrus, salle vide) & 8\,\euro \\
+Badge & Lecteur NFC PN532 V3 (Elechouse) & Lit la carte étudiante & 12\,\euro \\
+Écran & Waveshare e-Paper 2,9 pouces & \COtwo, conseil d'aération, prochaine disponibilité & 22\,\euro \\
+Serveur & Raspberry Pi de l'IUT ou vieux PC sous Linux & Base de données, calculs, interfaces ; allumé en permanence & IUT \\
+Automate & Siemens S7-1200 CPU 1212C (celui du TP) & Reçoit les consignes en Modbus TCP, commande ventilateur et voyants 24\,V & TP \\
+Maquette et réseau & Alim. 24\,V Mean Well, ventilateur, voyants, routeur, câbles & Simule ventilation, chauffage et éclairage ; réseau isolé & 80\,\euro \\
+\bottomrule
+\end{tabularx}
+\caption{Matériel retenu pour le prototype (prix TTC estimés).}
+\label{tab:materiel}
+\end{table}
+
+\subsection{Planning et objectifs}
+Nous travaillons sur le projet pendant nos périodes à l'IUT. Quand nous sommes en entreprise, les capteurs
+continuent d'enregistrer et ces données servent à entraîner la prévision.
+
+\begin{table}[H]
+\centering
+\footnotesize
+\renewcommand{\arraystretch}{1.05}
+\begin{tabularx}{\linewidth}{>{\bfseries}l L}
+\toprule
+\textbf{Période à l'IUT} & \textbf{Travail prévu}\\
+\midrule
+12–16 oct. et 16 nov.–4 déc. & Capteurs d'air, serveur, tableau de bord, liaison Modbus avec l'automate \\
+14–18 déc. et 4–8 janv. & Borne de porte (capteur thermique, badge, écran) \\
+25 janv.–5 févr. et 22–26 févr. & Comptage combiné, présence vérifiée, intrus, fenêtre ouverte \\
+8–19 mars & Prévision, risque de contamination, jumeau 3D et AR \\
+10–14 mai & Wi-Fi, assistant, tests et préparation de la soutenance \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Nos objectifs : un comptage juste à $\pm$1 personne dans 90\,\% des cas (vérifié en comptant à la main), une
+prévision du \COtwo{} à 30\,min avec moins de 100\,ppm d'erreur en moyenne, et moins de temps au-dessus de
+800\,ppm grâce à l'écran (mesure avant / après).
+
+\subsection{Risques}
+\begin{itemize}[leftmargin=1.3em,label=---]
+  \item Pas d'accès au réseau de la fac : nous utilisons notre propre routeur.
+  \item Beaucoup de monde à la porte en début de cours : on recoupe avec le radar et le \COtwo, et on recale le
+  compteur avec les badges à chaque créneau.
+  \item Pas d'accès aux numéros des cartes : prototype avec des volontaires, puis demande au service des cartes.
+  \item Serveur en panne : l'automate surveille un signal de vie et passe en mode de repli (hors gel, ventilation
+  au minimum).
+  \item Pas assez de données pour le LSTM : on commence par une régression.
+\end{itemize}
+
+% =====================================================================
+\section{Conception et prototypage}
+% =====================================================================
+Cette partie décrit l'organisation du prototype installé dans la salle SAR 200 : quatre programmes pour
+cartes XIAO ESP32S3 (nœud porte, nœud salle, lecteur de badge, ondes Wi-Fi), un serveur Python et
+l'automate S7-1200 qui pilote la maquette de ventilation. Elle répond aux apprentissages AC31.02
+(prouver la pertinence des choix) et AC31.03 (rédiger un dossier de conception).
+
+\subsection{Synoptique fonctionnel}
+
+Les cartes mesurent (FP1) et envoient leurs messages au serveur en HTTP (\texttt{POST /api/mesure},
+JSON). Le serveur y ajoute l'emploi du temps CELCAT, le Wi-Fi de la DSI pour les autres salles et l'état
+du RER D. Il traite (FP2), commande l'automate en Modbus TCP (FP3) et sert le site de suivi (FP4).
+Chaque sous-fonction est portée par une seule partie du système, ce qui permet de l'essayer et de la
+dépanner séparément (Figure~\ref{fig:synoptique}).
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[
+  font=\footnotesize,
+  sf/.style={draw=#1, fill=#1!6, rounded corners=3pt, text width=3.5cm, align=left,
+             minimum height=0.95cm, inner sep=3pt, execute at begin node={\hyphenpenalty=10000\exhyphenpenalty=10000}},
+  grp/.style={draw=#1, dashed, rounded corners=5pt, inner sep=6pt},
+  lab/.style={font=\small\bfseries, text=#1},
+  fl/.style={-{Stealth[length=2mm]}, thick},
+  node distance=0.18cm]
+
+% FP1
+\node[sf=fpA] (a1) {\textbf{Compter à la porte}\\ ToF, caméra thermique, radar};
+\node[sf=fpA, below=of a1] (a2) {\textbf{Mesurer l'air}\\ SCD-41 : CO$_2$, T, HR};
+\node[sf=fpA, below=of a2] (a3) {\textbf{Lire le badge}\\ PN532, empreinte de la carte};
+\node[sf=fpA, below=of a3] (a4) {\textbf{Ondes Wi-Fi}\\ 2 cartes, CSI (ESP-NOW)};
+\node[sf=fpA, below=of a4] (a5) {\textbf{Sources de l'IUT}\\ CELCAT, Wi-Fi DSI, RER D};
+\node[lab=fpA, above=0.12cm of a1] (ta) {FP1 Acquérir \normalfont(cartes)};
+\begin{scope}[on background layer]
+  \node[grp=fpA, fit=(ta)(a1)(a5)] (gA) {};
+\end{scope}
+
+% FP2
+\node[sf=fpT, right=2.0cm of a1] (t1) {\textbf{Recevoir et stocker}\\ HTTP, base SQLite};
+\node[sf=fpT, below=of t1] (t2) {\textbf{Compter et émarger}\\ passages et badges};
+\node[sf=fpT, below=of t2] (t3) {\textbf{Diagnostiquer l'air}\\ débit réel, 5 causes};
+\node[sf=fpT, below=of t3] (t4) {\textbf{Prévoir sur 2 h}\\ CO$_2$ et effectifs};
+\node[sf=fpT, below=of t4] (t5) {\textbf{Décider}\\ ventilation, salle, tickets};
+\node[lab=fpT, above=0.12cm of t1] (tt) {FP2 Traiter \normalfont(serveur)};
+\begin{scope}[on background layer]
+  \node[grp=fpT, fit=(tt)(t1)(t5)] (gT) {};
+\end{scope}
+
+% FP3
+\node[sf=fpC, right=2.0cm of t1] (c1) {\textbf{Lire les consignes}\\ registres Modbus};
+\node[sf=fpC, below=of c1] (c2) {\textbf{Piloter la maquette}\\ ventilateur, vanne CO$_2$, LED, chauffage};
+\node[sf=fpC, below=of c2] (c3) {\textbf{Garder la sécurité}\\ arrêt d'urgence, manuel, repli};
+\node[lab=fpC, above=0.12cm of c1] (tc) {FP3 Commander \normalfont(S7-1200)};
+\begin{scope}[on background layer]
+  \node[grp=fpC, fit=(tc)(c1)(c3)] (gC) {};
+\end{scope}
+
+% FP4
+\node[sf=fpI, below=1.25cm of c3] (i1) {\textbf{Tableau de bord}\\ directeur, scolarité, enseignants};
+\node[sf=fpI, below=of i1] (i2) {\textbf{Émargement et export}\\ CSV pour le CFA};
+\node[sf=fpI, below=of i2] (i3) {\textbf{Tickets}\\ services techniques};
+\node[sf=fpI, below=of i3] (i4) {\textbf{Plan 3D de l'IUT}\\ cours, présents, air};
+\node[sf=fpI, below=of i4] (i5) {\textbf{Assistant IA}\\ questions en français};
+\node[lab=fpI, above=0.12cm of i1] (ti) {FP4 Informer \normalfont(site web)};
+\begin{scope}[on background layer]
+  \node[grp=fpI, fit=(ti)(i1)(i5)(gC.west |- i1)(gC.east |- i1), inner sep=0pt] (gI) {};
+\end{scope}
+
+% Liaisons
+\draw[fl] (gA.east |- a3) -- node[above, font=\scriptsize, align=center]{HTTP\\(JSON)} (gT.west |- a3);
+\draw[fl, {Stealth[length=2mm]}-{Stealth[length=2mm]}] (gT.east |- c2) -- node[above, font=\scriptsize, align=center]{Modbus\\TCP} (gC.west |- c2);
+\draw[fl] (gT.east |- t5) -- node[above, font=\scriptsize]{HTTP} (gI.west |- t5);
+\end{tikzpicture}
+\caption{Synoptique fonctionnel : FP1 Acquérir (bleu), FP2 Traiter (orange), FP3 Commander (violet),
+FP4 Informer (vert).}
+\label{fig:synoptique}
+\end{figure}
+
+\end{document}
