@@ -1,0 +1,616 @@
+% CampusTwin -- Partie 4 : Conception et prototypage
+% Compilation : pdflatex partie4_conception.tex (deux fois pour les références)
+\documentclass[10pt,a4paper]{article}
+
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage[french]{babel}
+\usepackage{lmodern}
+\usepackage[a4paper,margin=2cm,headheight=14pt]{geometry}
+\usepackage{amsmath}
+\usepackage[locale=FR]{siunitx}
+\usepackage{booktabs,tabularx,array}
+\usepackage{xcolor}
+\usepackage{titlesec}
+\usepackage{fancyhdr}
+\usepackage{enumitem}
+\usepackage{caption}
+\usepackage{tikz}
+\usetikzlibrary{positioning,arrows.meta,fit,backgrounds}
+\usepackage[hidelinks]{hyperref}
+
+% Couleurs reprises de la synthèse
+\definecolor{titre}{RGB}{31,73,125}
+\definecolor{fpA}{RGB}{50,80,200}     % FP1 Acquérir (bleu)
+\definecolor{fpT}{RGB}{220,130,30}    % FP2 Traiter (orange)
+\definecolor{fpC}{RGB}{150,20,70}     % FP3 Commander (violet)
+\definecolor{fpI}{RGB}{40,160,60}     % FP4 Informer (vert)
+
+\titleformat{\section}{\color{titre}\Large\bfseries}{\thesection.}{0.6em}{}
+\titleformat{\subsection}{\color{titre}\large\bfseries}{\thesubsection}{0.6em}{}
+\titlespacing*{\section}{0pt}{1.2ex}{0.8ex}
+\titlespacing*{\subsection}{0pt}{1.2ex}{0.6ex}
+
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small\color{titre}\textbf{CampusTwin} --- Jumeau numérique d'une salle de l'IUT}
+\fancyhead[R]{\small\color{titre}Synthèse SAE S5 --- GEII}
+\renewcommand{\headrule}{\color{titre}\hrule height 0.8pt}
+\fancyfoot[C]{\thepage}
+
+\captionsetup[table]{labelfont=sc,name=Tableau,labelsep=endash}
+\captionsetup[figure]{labelfont=sc,name=Figure,labelsep=endash}
+\setlist{nosep,leftmargin=1.5em}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{0.5ex}
+\newcolumntype{L}{>{\raggedright\arraybackslash}X}
+
+% Suite de la synthèse : partie 4, tableaux après le Tableau 3, figure après la Figure 1
+\setcounter{section}{3}
+\setcounter{table}{3}
+\setcounter{figure}{1}
+\setcounter{page}{4}
+
+\begin{document}
+
+\section{Conception et prototypage}
+
+Cette partie décrit comment le prototype est construit : une seule carte électronique spécifique,
+montée en deux variantes (nœud \emph{salle} et borne de \emph{porte}), un serveur et l'automate S7-1200
+du TP. Elle répond aux apprentissages AC31.02 (prouver la pertinence des choix) et AC31.03 (rédiger un
+dossier de conception). Les valeurs suivies de « FT » viennent des fiches techniques et seront
+vérifiées sur la révision exacte des composants achetés ; aucune mesure n'est encore réalisée.
+
+% ---------------------------------------------------------------------------
+\subsection{Synoptique fonctionnel}
+
+Les cartes A et B acquièrent (FP1) et envoient leurs données en MQTT au serveur. Le serveur traite (FP2),
+commande l'automate en Modbus TCP (FP3) et alimente les interfaces (FP4) ; l'écran de porte reçoit ses
+conseils en MQTT. Chaque sous-fonction est portée par une seule partie du système, ce qui permet de
+l'essayer et de la dépanner séparément (Figure~\ref{fig:synoptique}).
+
+\begin{figure}[h]
+\centering
+\begin{tikzpicture}[
+  font=\footnotesize,
+  sf/.style={draw=#1, fill=#1!6, rounded corners=3pt, text width=3.5cm, align=left,
+             minimum height=0.95cm, inner sep=3pt},
+  grp/.style={draw=#1, dashed, rounded corners=5pt, inner sep=6pt},
+  lab/.style={font=\small\bfseries, text=#1},
+  fl/.style={-{Stealth[length=2mm]}, thick},
+  node distance=0.18cm]
+
+% FP1
+\node[sf=fpA] (a1) {\textbf{Mesurer l'air}\\ SCD-41 : CO$_2$, T, HR};
+\node[sf=fpA, below=of a1] (a2) {\textbf{Détecter la présence}\\ radar LD2410C};
+\node[sf=fpA, below=of a2] (a3) {\textbf{Surveiller la fenêtre}\\ AHT20 + BMP280};
+\node[sf=fpA, below=of a3] (a4) {\textbf{Compter les passages}\\ MLX90640 + IA};
+\node[sf=fpA, below=of a4] (a5) {\textbf{Lire le badge}\\ PN532, carte étudiante};
+\node[lab=fpA, above=0.12cm of a1] (ta) {FP1 Acquérir \normalfont(cartes A et B)};
+\begin{scope}[on background layer]
+  \node[grp=fpA, fit=(ta)(a1)(a5)] (gA) {};
+\end{scope}
+
+% FP2
+\node[sf=fpT, right=1.9cm of a1] (t1) {\textbf{Enregistrer}\\ MQTT vers PostgreSQL};
+\node[sf=fpT, below=of t1] (t2) {\textbf{Fusionner}\\ porte + radar + CO$_2$};
+\node[sf=fpT, below=of t2] (t3) {\textbf{Vérifier la présence}\\ passage et badge à $\pm$\SI{10}{s}};
+\node[sf=fpT, below=of t3] (t4) {\textbf{Prévoir}\\ CO$_2$ et occupation};
+\node[sf=fpT, below=of t4] (t5) {\textbf{Décider}\\ consignes et alertes};
+\node[lab=fpT, above=0.12cm of t1] (tt) {FP2 Traiter \normalfont(serveur)};
+\begin{scope}[on background layer]
+  \node[grp=fpT, fit=(tt)(t1)(t5)] (gT) {};
+\end{scope}
+
+% FP3
+\node[sf=fpC, right=1.9cm of t1] (c1) {\textbf{Lire les consignes}\\ registres Modbus};
+\node[sf=fpC, below=of c1] (c2) {\textbf{Piloter les sorties}\\ ventilateur, voyants \SI{24}{V}};
+\node[sf=fpC, below=of c2] (c3) {\textbf{Garder la sécurité}\\ repli, arrêt d'urgence};
+\node[lab=fpC, above=0.12cm of c1] (tc) {FP3 Commander \normalfont(S7-1200)};
+\begin{scope}[on background layer]
+  \node[grp=fpC, fit=(tc)(c1)(c3)] (gC) {};
+\end{scope}
+
+% FP4
+\node[sf=fpI, below=1.25cm of c3] (i1) {\textbf{Écran de porte}\\ conseil d'aération};
+\node[sf=fpI, below=of i1] (i2) {\textbf{Tableau de bord}\\ énergie, occupation};
+\node[sf=fpI, below=of i2] (i3) {\textbf{Jumeau 3D + AR}\\ navigateur (WebXR)};
+\node[sf=fpI, below=of i3] (i4) {\textbf{Attestation CFA}\\ par demi-journée};
+\node[lab=fpI, above=0.12cm of i1] (ti) {FP4 Informer \normalfont(interfaces)};
+\begin{scope}[on background layer]
+  \node[grp=fpI, fit=(ti)(i1)(i4)] (gI) {};
+\end{scope}
+
+% Liaisons
+\draw[fl] (gA.east |- a3) -- node[above, font=\scriptsize, align=center]{Wi-Fi\\(MQTT)} (gT.west |- a3);
+\draw[fl, {Stealth[length=2mm]}-{Stealth[length=2mm]}] (gT.east |- c2) -- node[above, font=\scriptsize, align=center]{Modbus\\TCP} (gC.west |- c2);
+\draw[fl] (gT.east |- t5) -- node[above, font=\scriptsize]{HTTP} (gI.west |- t5);
+\end{tikzpicture}
+\caption{Synoptique fonctionnel : FP1 Acquérir (bleu), FP2 Traiter (orange), FP3 Commander (violet),
+FP4 Informer (vert).}
+\label{fig:synoptique}
+\end{figure}
+
+% ---------------------------------------------------------------------------
+\subsection{Dimensionnements et calculs}
+
+Les calculs conduisent à trois décisions : la caméra thermique grand angle (\ang{110}), un bus I2C dédié
+à \SI{800}{kHz} pour elle, et un conseil d'aération donné moins de \SI{10}{min} après le début du cours.
+
+\textbf{Champ de la caméra thermique.} Le MLX90640 est fixé à \SI{2,30}{m} au-dessus de la porte et
+regarde vers le bas. Il doit voir les têtes (environ \SI{1,70}{m}), donc à une distance
+$d \approx \SI{0,60}{m}$. La largeur vue pour un angle de champ $\alpha$ vaut :
+\begin{equation}
+  L = 2\,d\,\tan\!\left(\frac{\alpha}{2}\right)
+\end{equation}
+
+\begin{table}[h]
+\centering\small
+\caption{Zone vue par la caméra thermique à hauteur de tête ($d = \SI{0,60}{m}$).}
+\label{tab:champ}
+\begin{tabular}{llll}
+\toprule
+\textbf{Version (FT)} & \textbf{Champ} & \textbf{Zone vue} & \textbf{Taille d'un pixel} \\
+\midrule
+MLX90640-BAA & \ang{55} $\times$ \ang{35} & \SI{0,62}{m} $\times$ \SI{0,38}{m} & \SI{1,9}{cm} \\
+\textcolor{fpI}{\textbf{MLX90640-BAB (retenue)}} & \ang{110} $\times$ \ang{75} & \SI{1,71}{m} $\times$ \SI{0,92}{m} & \SI{5,4}{cm} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+La version \ang{55} ne couvre pas une porte de \SI{0,90}{m} à hauteur de tête : on retient la \ang{110},
+axe de 32 pixels dans la largeur de la porte. Une tête de \SI{18}{cm} occupe environ 3 pixels, assez
+pour la distinguer d'une voisine.
+
+\textbf{Cadence d'image.} À \SI{1,4}{m/s} (marche normale), une personne traverse les \SI{0,92}{m} du
+champ en \SI{0,66}{s}. Le capteur lit l'image en deux demi-images (mode échiquier). Réglé à
+\SI{16}{Hz}, il fournit 16 demi-images par seconde, soit environ 10 par passage : assez pour suivre
+la tête et donner le sens. À \SI{8}{Hz}, on n'en aurait que 5, trop peu pour un passage rapide. Le
+bruit augmente à \SI{16}{Hz} mais reste faible devant l'écart tête/fond (environ \SI{10}{\celsius}).
+
+\textbf{Bus I2C de la caméra.} Une demi-image représente 832 mots, soit \num{1664} octets et environ
+\num{15000} bits avec les acquittements. La période à \SI{16}{Hz} est de \SI{62,5}{ms}.
+
+\begin{table}[h]
+\centering\small
+\caption{Durée de lecture d'une demi-image selon la fréquence du bus I2C.}
+\label{tab:i2c}
+\begin{tabular}{lll}
+\toprule
+\textbf{Fréquence I2C} & \textbf{Durée de lecture} & \textbf{Part de la période de \SI{62,5}{ms}} \\
+\midrule
+\SI{400}{kHz} & $\approx$ \SI{37}{ms} & \SI{60}{\%} \\
+\SI{800}{kHz} (max. ESP32-S3, FT) & $\approx$ \SI{19}{ms} & \SI{30}{\%} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+À \SI{400}{kHz}, il ne resterait pas assez de temps pour le calcul des températures et le comptage.
+La caméra a donc son propre bus (I2C0) à \SI{800}{kHz} ; le lecteur de badge PN532 est sur le second
+bus (I2C1) à \SI{100}{kHz}.
+
+\textbf{Résistances de tirage (pull-up).} Au-delà de \SI{400}{kHz}, le temps de montée doit rester sous
+\SI{120}{ns}. Avec une capacité de bus estimée à $C = \SI{50}{pF}$ (pistes courtes et entrées) :
+\begin{equation}
+  R_{max} = \frac{t_r}{0{,}8473\,C} = \frac{\SI{120}{ns}}{0{,}8473 \times \SI{50}{pF}}
+  \approx \SI{2,8}{k\ohm}
+\end{equation}
+On place \SI{1,5}{k\ohm} sur la carte. Le module Adafruit porte déjà \SI{10}{k\ohm} : l'ensemble fait
+\SI{1,3}{k\ohm} et le courant reste sous \SI{3}{mA}. Le temps de montée sera vérifié à l'oscilloscope
+(essai prévu en partie 5).
+
+\textbf{Modèle CO$_2$ de la salle.} Il sert à choisir la plage du capteur et le moment du conseil
+d'aération. Avec $N$ personnes émettant chacune $G \approx \SI{0,005}{L/s}$, une salle de volume $V$ et
+un taux de renouvellement d'air $\lambda$ :
+\begin{equation}
+  C(t) = C_{ext} + \frac{N\,G}{\lambda\,V}\left(1 - e^{-\lambda t}\right)
+\end{equation}
+Hypothèses à remplacer par les mesures de la salle pilote : $V = \SI{150}{m^3}$
+(\SI{50}{m^2} $\times$ \SI{3}{m}), $N = 25$, $C_{ext} = \SI{420}{ppm}$.
+
+\begin{table}[h]
+\centering\small
+\caption{CO$_2$ prévu par le modèle pour 25 personnes dans \SI{150}{m^3}.}
+\label{tab:co2}
+\begin{tabular}{lll}
+\toprule
+\textbf{Renouvellement d'air $\lambda$} & \textbf{CO$_2$ en régime établi} & \textbf{Temps pour dépasser \SI{800}{ppm}} \\
+\midrule
+\SI{1}{vol/h} (fenêtres fermées) & $\approx$ \SI{3420}{ppm} & $\approx$ \SI{8}{min} \\
+\SI{3}{vol/h} (salle ventilée) & $\approx$ \SI{1420}{ppm} & $\approx$ \SI{10}{min} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Le pire cas (\SI{3420}{ppm}) reste dans la plage du SCD-41 (\SI{400}{} à \SI{5000}{ppm}, FT). Le seuil
+de \SI{800}{ppm} est franchi en moins de \SI{10}{min} : le conseil doit donc être anticipé par la
+prévision, pas déclenché quand le seuil est dépassé. Le modèle montre aussi pourquoi le CO$_2$ seul
+compte mal : le nombre $N$ déduit dépend de $\lambda$, qui change dès qu'on ouvre une fenêtre.
+
+\textbf{Couverture du radar.} Le LD2410C détecte jusqu'à \SI{6}{m} (8 zones de \SI{0,75}{m}, FT).
+Placé au milieu du mur long, il couvre une salle de \SI{10}{m} de long ; dans une salle plus grande,
+un second radar (8~€) sera ajouté.
+
+% ---------------------------------------------------------------------------
+\subsection{Carte spécifique CT-NODE}
+
+Nous concevons \textbf{une seule carte porteuse, CT-NODE v1.0}, montée en deux variantes : A pour le
+nœud salle, B pour la borne de porte. Une carte unique réduit le travail de routage, permet de garder
+une carte de rechange commune et rend le système reproductible. Le XIAO ESP32-S3 est enfiché sur des
+barrettes femelles : il se remplace sans soudure.
+
+\textbf{Chaîne d'alimentation.} La carte est alimentée en \SI{24}{V} continu par l'alimentation
+Mean Well de la maquette, la tension courante en gestion de bâtiment.
+\begin{enumerate}
+  \item Bornier \SI{24}{V} $\rightarrow$ fusible réarmable (PTC) \SI{250}{mA}, contre les courts-circuits
+        du câble.
+  \item Diode Schottky en série, contre l'inversion de polarité.
+  \item Diode TVS \SI{33}{V} (SMBJ33A), contre les surtensions de la ligne.
+  \item Condensateur réservoir \SI{47}{\micro F} / \SI{50}{V}, puis régulateur à découpage Traco
+        TSR 1-2450 (\SI{24}{V} $\rightarrow$ \SI{5}{V}, \SI{1}{A}, rendement $\approx$ \SI{94}{\%}, FT).
+        Ce module se pose comme un 7805 : pas d'inductance à router.
+  \item Rail \SI{5}{V} $\rightarrow$ diode Schottky $\rightarrow$ broche \SI{5}{V} du XIAO. La diode évite
+        que l'USB branché pour programmer renvoie du courant dans le régulateur.
+  \item Rail \SI{5}{V} $\rightarrow$ régulateur linéaire \SI{3,3}{V} en boîtier SOT-223 (AMS1117-3.3,
+        \SI{800}{mA}) pour les capteurs. Il est séparé du régulateur du XIAO, qui doit tenir les pointes
+        du Wi-Fi.
+\end{enumerate}
+
+\begin{table}[h]
+\centering\small
+\caption{Bilan de puissance (courants typiques des fiches techniques, à confirmer par mesure).}
+\label{tab:puissance}
+\begin{tabularx}{\linewidth}{Lccc}
+\toprule
+\textbf{Consommateur} & \textbf{Variante} & \textbf{Courant moyen sur \SI{5}{V}} & \textbf{Pointe} \\
+\midrule
+XIAO ESP32-S3, Wi-Fi actif & A et B & $\approx$ \SI{100}{mA} & $\approx$ \SI{350}{mA} en émission \\
+SCD-41 (mesure toutes les \SI{5}{s}) & A & $\approx$ \SI{15}{mA} & $\approx$ \SI{205}{mA} \\
+Radar LD2410C & A & $\approx$ \SI{80}{mA} & $\approx$ \SI{80}{mA} \\
+AHT20 + BMP280 & A & $<$ \SI{1}{mA} & $<$ \SI{1}{mA} \\
+MLX90640 & B & $\approx$ \SI{23}{mA} & $\approx$ \SI{23}{mA} \\
+PN532 (lecture de badge en continu) & B & $\approx$ \SI{150}{mA} & $\approx$ \SI{150}{mA} \\
+Écran e-paper (pendant le rafraîchissement) & B & $\approx$ \SI{8}{mA} & $\approx$ \SI{8}{mA} \\
+\midrule
+\textbf{Total variante A} & & \textbf{$\approx$ \SI{200}{mA} (\SI{1,0}{W})} & \textbf{$\approx$ \SI{640}{mA}} \\
+\textbf{Total variante B} & & \textbf{$\approx$ \SI{280}{mA} (\SI{1,4}{W})} & \textbf{$\approx$ \SI{530}{mA}} \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Dans le pire cas (\SI{640}{mA} sous \SI{5}{V}, soit \SI{3,2}{W}), le courant pris sur le \SI{24}{V} est
+d'environ \SI{150}{mA} avec le rendement du régulateur. Le TSR 1-2450 (\SI{1}{A}) garde une marge de
+1,5 sur la pointe, et le fusible de \SI{250}{mA} ne déclenche pas en fonctionnement normal. Les deux
+cartes ajoutent au plus \SI{0,3}{A} à la consommation de l'automate sur l'alimentation \SI{24}{V}, ce
+qui reste à vérifier par rapport au calibre de la Mean Well.
+
+\textbf{Découplage.} Les pointes du Wi-Fi et du SCD-41 peuvent faire chuter la tension et redémarrer
+la carte. On place \SI{100}{\micro F} + \SI{10}{\micro F} céramique au plus près de la broche \SI{5}{V}
+du XIAO, \SI{47}{\micro F} + \SI{100}{nF} sur le connecteur du SCD-41, et \SI{10}{\micro F} +
+\SI{100}{nF} sur chaque autre connecteur de capteur.
+
+\textbf{Protection des câbles.} Le capteur de fenêtre (AHT20) et le radar sont reliés par câble, donc
+exposés aux décharges électrostatiques. Un réseau TVS 2 lignes (type USBLC6-2SC6) protège les lignes
+I2C et UART à l'entrée de la carte. Le câble I2C vers la fenêtre est limité à \SI{2}{m} et fonctionne à
+\SI{100}{kHz}.
+
+\begin{table}[h]
+\centering\small
+\caption{Brochage du XIAO ESP32-S3 (11 broches disponibles).}
+\label{tab:brochage}
+\begin{tabularx}{\linewidth}{lLL}
+\toprule
+\textbf{Broche XIAO (GPIO)} & \textbf{Variante A, salle} & \textbf{Variante B, porte} \\
+\midrule
+D0 (GPIO1) & Sortie présence du radar & SDA1, lecteur PN532 \\
+D1 (GPIO2) & Voyant d'état & SCL1, lecteur PN532 \\
+D2 (GPIO3, broche de démarrage) & Libre & CS de l'écran \\
+D3 (GPIO4) & Libre & DC de l'écran \\
+D4 (GPIO5) & SDA0 : SCD-41, AHT20, BMP280 & SDA0 : MLX90640 \\
+D5 (GPIO6) & SCL0 & SCL0 \\
+D6 (GPIO43) & TX vers le radar (\num{256000} bauds, FT) & RST de l'écran \\
+D7 (GPIO44) & RX depuis le radar & BUSY de l'écran \\
+D8 (GPIO7) & Libre & SCK de l'écran \\
+D9 (GPIO8) & Libre & Voyant d'état \\
+D10 (GPIO9) & Libre & MOSI de l'écran \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+La variante B utilise les 11 broches : le PN532 est interrogé régulièrement au lieu d'utiliser sa sortie
+d'interruption. GPIO43 envoie les messages de démarrage du microcontrôleur ; il pilote donc le RST de
+l'écran, qui est de toute façon réinitialisé après le démarrage.
+
+\textbf{Points de test.} TP1 \SI{24}{V} d'entrée, TP2 \SI{5}{V}, TP3 \SI{3,3}{V} capteurs, TP4 et TP5
+masse, TP6/TP7 SDA0/SCL0, TP8/TP9 SDA1/SCL1, TP10/TP11 TX/RX. Ils servent aux essais de la partie 5
+(chute de tension en émission Wi-Fi, temps de montée I2C) et au diagnostic en maintenance.
+
+\textbf{Circuit imprimé.} Deux couches, \SI{1,6}{mm}, environ 60~$\times$~\SI{50}{mm}, plan de masse continu sur
+la face inférieure, conception sous KiCad. L'antenne du XIAO (connecteur U.FL) reste hors du boîtier
+métallique éventuel et loin du régulateur à découpage.
+
+% ---------------------------------------------------------------------------
+\subsection{Interfaces}
+
+Trois interfaces relient les parties du système : l'I2C et l'UART dans chaque carte, MQTT en Wi-Fi entre
+les cartes et le serveur, Modbus TCP entre le serveur et l'automate. Aucune adresse I2C n'est en conflit
+(Tableau~\ref{tab:bus}).
+
+\begin{table}[h]
+\centering\small
+\caption{Bus et adresses de chaque carte.}
+\label{tab:bus}
+\begin{tabular}{llll}
+\toprule
+\textbf{Composant} & \textbf{Liaison} & \textbf{Adresse / réglage (FT)} & \textbf{Variante} \\
+\midrule
+SCD-41 & I2C0, \SI{100}{kHz} & 0x62 & A \\
+AHT20 & I2C0, \SI{100}{kHz} & 0x38 & A \\
+BMP280 & I2C0, \SI{100}{kHz} & 0x77 (0x76 possible) & A \\
+LD2410C & UART & \num{256000} bauds, 8N1 & A \\
+MLX90640 & I2C0, \SI{800}{kHz} & 0x33 & B \\
+PN532 & I2C1, \SI{100}{kHz} & 0x24 & B \\
+Écran e-paper 2,9 pouces & SPI & 296 $\times$ 128 pixels & B \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\textbf{Messages MQTT.} Le serveur héberge le broker Mosquitto sur le réseau isolé du routeur ; chaque
+carte a son identifiant et son mot de passe. Les messages sont en JSON et horodatés en millisecondes. Les
+cartes se synchronisent sur l'horloge du serveur (SNTP), nécessaire pour associer un passage et un badge
+à $\pm$\SI{10}{s} près.
+
+\begin{table}[h]
+\centering\small
+\caption{Sujets MQTT.}
+\label{tab:mqtt}
+\begin{tabularx}{\linewidth}{>{\ttfamily}lllLc}
+\toprule
+\normalfont\textbf{Sujet} & \textbf{Sens} & \textbf{Contenu} & \textbf{Envoi} & \textbf{QoS} \\
+\midrule
+ct/salle1/air & A $\rightarrow$ serveur & CO$_2$, température, humidité & toutes les \SI{30}{s} & 0 \\
+ct/salle1/fenetre & A $\rightarrow$ serveur & température, pression & toutes les \SI{30}{s} & 0 \\
+ct/salle1/radar & A $\rightarrow$ serveur & présence, distance, énergie & toutes les \SI{5}{s} et à chaque changement & 0 \\
+ct/salle1/porte/passage & B $\rightarrow$ serveur & sens, confiance & à chaque passage & 1 \\
+ct/salle1/porte/badge & B $\rightarrow$ serveur & empreinte de la carte & à chaque badge & 1 \\
+ct/salle1/porte/ecran & serveur $\rightarrow$ B & CO$_2$, conseil, disponibilité & à chaque changement (conservé) & 1 \\
+ct/<carte>/etat & carte $\rightarrow$ serveur & versions, signal Wi-Fi, défauts & toutes les \SI{60}{s} (conservé, « hors ligne » si déconnectée) & 1 \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Le numéro de la carte étudiante ne quitte jamais la borne : elle envoie une empreinte HMAC-SHA256
+calculée avec une clé stockée dans la carte. Seul le serveur, à accès réservé aux enseignants, associe
+l'empreinte à un étudiant.
+
+\textbf{Registres Modbus TCP.} Le serveur est client, l'automate S7-1200 est serveur (instruction
+MB\_SERVER, port 502). Les registres sont rangés dans un bloc de données de l'automate.
+
+\begin{table}[h]
+\centering\small
+\caption{Table des registres Modbus entre le serveur et l'automate.}
+\label{tab:modbus}
+\begin{tabular}{llll}
+\toprule
+\textbf{Registre} & \textbf{Écrit par} & \textbf{Signification} & \textbf{Valeurs} \\
+\midrule
+40001 & serveur & Signal de vie & compteur incrémenté chaque seconde \\
+40002 & serveur & Mode demandé & 0 repli, 1 automatique \\
+40003 & serveur & Consigne de ventilation & 0 à \SI{100}{\%} \\
+40004 & serveur & Consigne de chauffage & 0 hors gel, 1 réduit, 2 confort \\
+40005 & serveur & Éclairage & 0 éteint, 1 allumé \\
+40006 & serveur & Voyant de la salle & 0 vert, 1 orange (aérer), 2 rouge \\
+40011 & automate & Mode réel & 0 repli, 1 automatique, 2 manuel \\
+40012 & automate & Arrêt d'urgence & 0 normal, 1 actionné \\
+40013 & automate & Retour de marche du ventilateur & 0 arrêté, 1 en marche \\
+40014 & automate & Code de défaut & 0 aucun \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+L'automate garde la main sur la sécurité. Si le signal de vie ne change plus pendant \SI{10}{s}, il passe
+seul en mode repli (hors gel, ventilation minimale). Il borne les consignes reçues, et le sélecteur
+Manu/Auto et l'arrêt d'urgence restent prioritaires. Modbus TCP n'ayant pas d'authentification,
+l'automate n'accepte la connexion que depuis l'adresse IP du serveur, sur le réseau isolé.
+
+% ---------------------------------------------------------------------------
+\subsection{Architecture logicielle}
+
+Le logiciel est réparti en trois niveaux : les programmes des cartes acquièrent et prétraitent, le
+serveur fusionne, prévoit et décide, l'automate exécute et garde la sécurité.
+
+\textbf{Programmes des cartes (C++, PlatformIO, FreeRTOS).} Chaque fonction tourne dans sa propre
+tâche, pour qu'une lecture lente ne bloque pas les autres.
+
+\begin{table}[h]
+\centering\small
+\caption{Tâches des programmes des cartes.}
+\label{tab:taches}
+\begin{tabularx}{\linewidth}{lllL}
+\toprule
+\textbf{Tâche} & \textbf{Carte} & \textbf{Période} & \textbf{Rôle} \\
+\midrule
+Air & A & \SI{5}{s} & Lit le SCD-41, publie la moyenne sur \SI{30}{s} \\
+Fenêtre & A & \SI{30}{s} & Lit l'AHT20 et le BMP280 \\
+Radar & A & continue & Décode les trames UART du LD2410C (mode ingénierie : énergie par zone) \\
+Caméra & B & \SI{16}{Hz} & Compte les passages (détail ci-dessous) \\
+Badge & B & \SI{200}{ms} & Interroge le PN532 ; ignore la même carte pendant \SI{3}{s} \\
+Écran & B & au changement & Rafraîchissement partiel ; complet toutes les heures contre la rémanence \\
+Communication & A et B & continue & Wi-Fi, MQTT, file d'attente, horloge SNTP \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\textbf{Comptage des passages.} La tâche caméra apprend l'image de fond (moyenne glissante quand personne
+ne passe), puis repère les zones plus chaudes que le fond. Elle suit le centre de chaque zone d'image en
+image et compte $+1$ ou $-1$ quand il franchit une ligne virtuelle au milieu de la porte. Un petit réseau
+de neurones (TensorFlow Lite Micro) estime combien de personnes forment une zone (0, 1, 2, 3 ou plus)
+pour séparer deux étudiants côte à côte. Il est entraîné sur des images enregistrées pendant des
+passages comptés à la main.
+
+\textbf{Fonctions communes aux cartes.} Chien de garde sur chaque tâche ; file d'attente en PSRAM si le
+Wi-Fi tombe (une journée de mesures d'air, environ \SI{300}{ko}, tient largement dans les \SI{8}{Mo}) ;
+reconnexion avec un délai qui double à chaque échec ; mise à jour à distance (OTA) d'une version
+identifiée ; configuration (seuils, identifiants, clé HMAC) en mémoire non volatile, repérée par un
+indice C01, C02\ldots
+
+\textbf{Serveur (Python, Raspberry Pi ou vieux PC sous Linux).} Six services démarrés automatiquement :
+\begin{enumerate}
+  \item \textbf{Broker} Mosquitto.
+  \item \textbf{Collecteur} : enregistre chaque message dans une base PostgreSQL (mesures d'air, radar,
+        passages, badges, état des cartes, consignes, événements).
+  \item \textbf{Fusion} : nombre de présents = cumul des passages, recalé sur les badges à chaque créneau
+        et contrôlé par le radar et le CO$_2$ (modèle de la partie 4.2). Associe chaque passage à un
+        badge à $\pm$\SI{10}{s} et crée les événements : entrée sans badge, badge sans entrée, présence
+        hors créneau.
+  \item \textbf{Prévision} : toutes les \SI{5}{min}, CO$_2$ et occupation à 30--\SI{60}{min}, à partir de
+        l'historique et de l'export iCalendar de l'emploi du temps (régression, puis LSTM si les données
+        suffisent).
+  \item \textbf{Pilotage} : traduit la prévision en consignes et écrit les registres Modbus chaque
+        seconde avec le signal de vie (bibliothèque pymodbus).
+  \item \textbf{Web} : API HTTP, tableau de bord, jumeau 3D (Three.js) et réalité augmentée (WebXR),
+        attestation de présence par demi-journée.
+\end{enumerate}
+
+\textbf{Programme de l'automate (TIA Portal).} Trois modes : Automatique (consignes Modbus), Manuel
+(sélecteur en façade), Repli. Le mode Repli est actif au démarrage et dès que le signal de vie reste figé
+\SI{10}{s} (temporisation). L'arrêt d'urgence coupe les sorties \SI{24}{V} dans tous les modes.
+
+\begin{table}[h]
+\centering\small
+\caption{Gestion des défauts.}
+\label{tab:defauts}
+\begin{tabularx}{\linewidth}{lLL}
+\toprule
+\textbf{Défaut} & \textbf{Détection} & \textbf{Réaction} \\
+\midrule
+Capteur I2C absent ou en panne & pas d'acquittement, contrôle CRC faux (SCD-41) & valeur non publiée, défaut dans \texttt{etat}, bus réinitialisé après 3 échecs \\
+Image thermique incohérente & températures hors plage & image ignorée, compteur d'erreurs publié \\
+Wi-Fi coupé & publication impossible & données gardées en mémoire, envoyées au retour \\
+Carte bloquée & chien de garde & redémarrage automatique, nombre de redémarrages publié \\
+Serveur arrêté & signal de vie figé & automate en mode Repli ; les cartes continuent de mesurer \\
+Carte déconnectée & message « hors ligne » du broker & alerte sur le tableau de bord \\
+Lecteur de badge muet & pas de réponse du PN532 & lecteur réinitialisé, voyant d'état orange \\
+Fenêtre ouverte & chute rapide de température près de la fenêtre & consigne de chauffage hors gel \\
+Écart passages / badges & passage ou badge non associé à $\pm$\SI{10}{s} & événement « à vérifier » pour l'enseignant, sans alarme \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\textbf{Point à vérifier tôt.} Les cartes MIFARE DESFire EV3 peuvent être configurées pour donner un
+identifiant différent à chaque lecture. Il faut vérifier avec le PN532 que l'identifiant de nos cartes
+est fixe ; sinon il faudra lire une application de la carte, avec l'accord du service des cartes.
+
+% ---------------------------------------------------------------------------
+\subsection{Dossier de fabrication}
+
+Le dossier de fabrication contient les fichiers KiCad (schéma, routage), les fichiers Gerber et de
+perçage, la nomenclature (Tableau~\ref{tab:nomenclature}) et les consignes d'assemblage. Un autre
+technicien doit pouvoir fabriquer la carte avec ces seuls documents.
+
+\begin{table}[h]
+\centering\small
+\caption{Nomenclature de la carte CT-NODE v1.0.}
+\label{tab:nomenclature}
+\begin{tabularx}{\linewidth}{lLll}
+\toprule
+\textbf{Repère} & \textbf{Composant} & \textbf{Variante A} & \textbf{Variante B} \\
+\midrule
+U1 & Régulateur Traco TSR 1-2450 (\SI{24}{V} $\rightarrow$ \SI{5}{V}, \SI{1}{A}) & 1 & 1 \\
+U2 & Régulateur AMS1117-3.3, SOT-223 & 1 & 1 \\
+U3 & Seeed XIAO ESP32-S3 sur 2 barrettes femelles 7 broches & 1 & 1 \\
+U4, U5 & Protection TVS 2 lignes USBLC6-2SC6 & 2 (fenêtre, radar) & 1 (PN532) \\
+F1 & Fusible réarmable \SI{250}{mA} & 1 & 1 \\
+D1 & Diode Schottky SS34, polarité & 1 & 1 \\
+D2 & Diode TVS SMBJ33A & 1 & 1 \\
+D3 & Diode Schottky SS14, vers le \SI{5}{V} du XIAO & 1 & 1 \\
+C1 & \SI{47}{\micro F} / \SI{50}{V} & 1 & 1 \\
+C2 & \SI{100}{\micro F} / \SI{10}{V}, près du XIAO & 1 & 1 \\
+C3\ldots & \SI{10}{\micro F} 0805 et \SI{100}{nF} 0603, par connecteur & selon connecteurs & selon connecteurs \\
+R1, R2 & Pull-up I2C0 & \SI{4,7}{k\ohm} & \SI{1,5}{k\ohm} \\
+R3, R4 & Pull-up I2C1 & non montées & \SI{4,7}{k\ohm} \\
+LED1, R5 & Voyant d'état + \SI{1}{k\ohm} & 1 & 1 \\
+J1 & Bornier 2 points, pas de \SI{5,08}{mm} (\SI{24}{V}) & 1 & 1 \\
+J2 & JST-SH 4 points (Qwiic), I2C0 & 1 & 1 \\
+J3 & JST-SH 4 points, I2C1 & -- & 1 \\
+J4 & JST-PH 5 points, radar & 1 & -- \\
+J5 & Barrette 8 points, écran e-paper & -- & 1 \\
+TP1\ldots TP11 & Points de test & 11 & 11 \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Pour la variante A, le câble de \SI{2}{m} vers la fenêtre ajoute environ \SI{200}{pF} : le bus fait alors
+environ \SI{250}{pF}, et \SI{4,7}{k\ohm} est la valeur maximale pour un temps de montée de \SI{1}{\micro s}
+à \SI{100}{kHz}. Avec les résistances de \SI{10}{k\ohm} déjà présentes sur les modules Adafruit,
+l'ensemble vaut environ \SI{2}{k\ohm} et le courant reste sous \SI{2}{mA}.
+
+\textbf{Consignes d'assemblage, par étapes.} On ne passe à l'étape suivante que si la précédente est
+conforme.
+\begin{enumerate}
+  \item Souder les composants CMS, puis les traversants. Contrôler visuellement le sens des diodes et des
+        condensateurs polarisés.
+  \item Monter seulement la partie alimentation, sans le XIAO. Alimenter en \SI{24}{V} avec une
+        alimentation de laboratoire limitée à \SI{100}{mA}. Vérifier \SI{5,0}{V} $\pm$ \SI{5}{\%} sur TP2
+        et \SI{3,3}{V} $\pm$ \SI{3}{\%} sur TP3.
+  \item Enficher le XIAO, charger le programme de test (voyant qui clignote, recherche des adresses I2C).
+  \item Brancher les capteurs un par un : chaque adresse du Tableau~\ref{tab:bus} doit apparaître.
+  \item Charger le programme final et noter ses versions sur la fiche de la carte.
+\end{enumerate}
+
+\begin{table}[h]
+\centering\small
+\caption{Implantation dans la salle pilote.}
+\label{tab:implantation}
+\begin{tabularx}{\linewidth}{lLL}
+\toprule
+\textbf{Élément} & \textbf{Position} & \textbf{Raison} \\
+\midrule
+Carte A + SCD-41 & mur, 1,1 à \SI{1,5}{m} de haut, à plus de \SI{2}{m} des fenêtres et de la porte & mesurer l'air respiré, pas un courant d'air \\
+AHT20 + BMP280 & contre le cadre de la fenêtre, câble de \SI{2}{m} & voir vite la chute de température d'une fenêtre ouverte \\
+Radar LD2410C & milieu du mur long, vers la salle & couvrir la salle dans ses \SI{6}{m} de portée \\
+Carte B + MLX90640 & au-dessus de la porte, \SI{2,30}{m}, caméra vers le bas & voir les têtes sur toute la largeur de la porte \\
+Lecteur PN532 + écran & à côté de la porte, \SI{1,3}{m} de haut, câble de \SI{1}{m} vers la carte B & badge et lecture faciles en entrant \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Le SCD-41 est séparé du XIAO dans le boîtier, par une cloison et des aérations, car la chaleur du
+microcontrôleur fausserait la température et l'humidité. La caméra thermique est montée directement sur
+la carte B, ce qui garde court le bus à \SI{800}{kHz} ; l'écran et le lecteur, plus lents, supportent le
+câble de \SI{1}{m}.
+
+% ---------------------------------------------------------------------------
+\subsection{Versionnage}
+
+Tout le projet vit dans un seul dépôt Git, et chaque élément porte un indice de version que l'on retrouve
+dans les rapports d'essais et le dossier de conformité. Le dépôt contient les dossiers
+\texttt{materiel/} (KiCad, Gerber, nomenclature), \texttt{firmware/} (cartes A et B),
+\texttt{serveur/}, \texttt{automate/} (projet TIA Portal exporté), \texttt{config/} (C01, C02\ldots),
+\texttt{essais/} (procédures et journaux bruts) et \texttt{docs/} (dossiers, notices, CHANGELOG).
+
+Chaque modification passe par un commit qui dit quoi et pourquoi, et chaque version livrée reçoit une
+étiquette Git (par exemple \texttt{firmware-B-1.0.0}). Le CHANGELOG garde la justification des
+changements, par exemple une valeur de découplage modifiée après un essai. Comme chaque carte publie ses
+versions dans \texttt{etat}, on sait toujours quelle combinaison matériel + programme + configuration a
+été testée.
+
+\begin{table}[h!]
+\centering\small
+\caption{Indices de version.}
+\label{tab:versions}
+\begin{tabularx}{\linewidth}{llLl}
+\toprule
+\textbf{Élément} & \textbf{Départ} & \textbf{Règle de changement} & \textbf{Où la lire} \\
+\midrule
+Carte CT-NODE & v1.0 & v1.1 pour une correction de câblage, v2.0 pour un nouveau routage & sérigraphie \\
+Programme carte A & 1.0.0 & 3\textsuperscript{e} chiffre : correction ; 2\textsuperscript{e} : fonction ajoutée ; 1\textsuperscript{er} : format des messages changé & message \texttt{etat} \\
+Programme carte B & 1.0.0 & même règle & \texttt{etat} et écran au démarrage \\
+Serveur & 1.0.0 & même règle & tableau de bord \\
+Programme automate & V1.0 & V1.1, V1.2\ldots & bloc de données, lu en Modbus \\
+Configuration & C01 & C02 à chaque changement de seuil ou d'identifiant & message \texttt{etat} \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\end{document}
