@@ -55,73 +55,75 @@
 
 \section{Conception et prototypage}
 
-Cette partie décrit comment le prototype est construit : une seule carte électronique spécifique,
-montée en deux variantes (nœud \emph{salle} et borne de \emph{porte}), un serveur et l'automate S7-1200
-du TP. Elle répond aux apprentissages AC31.02 (prouver la pertinence des choix) et AC31.03 (rédiger un
-dossier de conception).
+Cette partie décrit l'organisation du prototype installé dans la salle SAR 200 : quatre programmes pour
+cartes XIAO ESP32S3 (nœud porte, nœud salle, lecteur de badge, ondes Wi-Fi), un serveur Python et
+l'automate S7-1200 qui pilote la maquette de ventilation. Elle répond aux apprentissages AC31.02
+(prouver la pertinence des choix) et AC31.03 (rédiger un dossier de conception).
 
 % ---------------------------------------------------------------------------
 \subsection{Synoptique fonctionnel}
 
-Les cartes A et B acquièrent (FP1) et envoient leurs données en MQTT au serveur. Le serveur traite (FP2),
-commande l'automate en Modbus TCP (FP3) et alimente les interfaces (FP4) ; l'écran de porte reçoit ses
-conseils en MQTT. Chaque sous-fonction est portée par une seule partie du système, ce qui permet de
-l'essayer et de la dépanner séparément (Figure~\ref{fig:synoptique}).
+Les cartes mesurent (FP1) et envoient leurs messages au serveur en HTTP (\texttt{POST /api/mesure},
+JSON). Le serveur y ajoute l'emploi du temps CELCAT, le Wi-Fi de la DSI pour les autres salles et l'état
+du RER D. Il traite (FP2), commande l'automate en Modbus TCP (FP3) et sert le site de suivi (FP4).
+Chaque sous-fonction est portée par une seule partie du système, ce qui permet de l'essayer et de la
+dépanner séparément (Figure~\ref{fig:synoptique}).
 
 \begin{figure}[h]
 \centering
 \begin{tikzpicture}[
   font=\footnotesize,
   sf/.style={draw=#1, fill=#1!6, rounded corners=3pt, text width=3.5cm, align=left,
-             minimum height=0.95cm, inner sep=3pt},
+             minimum height=0.95cm, inner sep=3pt, execute at begin node={\hyphenpenalty=10000\exhyphenpenalty=10000}},
   grp/.style={draw=#1, dashed, rounded corners=5pt, inner sep=6pt},
   lab/.style={font=\small\bfseries, text=#1},
   fl/.style={-{Stealth[length=2mm]}, thick},
   node distance=0.18cm]
 
 % FP1
-\node[sf=fpA] (a1) {\textbf{Mesurer l'air}\\ SCD-41 : CO$_2$, T, HR};
-\node[sf=fpA, below=of a1] (a2) {\textbf{Détecter la présence}\\ radar LD2410C};
-\node[sf=fpA, below=of a2] (a3) {\textbf{Surveiller la fenêtre}\\ AHT20 + BMP280};
-\node[sf=fpA, below=of a3] (a4) {\textbf{Compter les passages}\\ MLX90640 + IA};
-\node[sf=fpA, below=of a4] (a5) {\textbf{Lire le badge}\\ PN532, carte étudiante};
-\node[lab=fpA, above=0.12cm of a1] (ta) {FP1 Acquérir \normalfont(cartes A et B)};
+\node[sf=fpA] (a1) {\textbf{Compter à la porte}\\ ToF, caméra thermique, radar};
+\node[sf=fpA, below=of a1] (a2) {\textbf{Mesurer l'air}\\ SCD-41 : CO$_2$, T, HR};
+\node[sf=fpA, below=of a2] (a3) {\textbf{Lire le badge}\\ PN532, empreinte de la carte};
+\node[sf=fpA, below=of a3] (a4) {\textbf{Ondes Wi-Fi}\\ 2 cartes, CSI (ESP-NOW)};
+\node[sf=fpA, below=of a4] (a5) {\textbf{Sources de l'IUT}\\ CELCAT, Wi-Fi DSI, RER D};
+\node[lab=fpA, above=0.12cm of a1] (ta) {FP1 Acquérir \normalfont(cartes)};
 \begin{scope}[on background layer]
   \node[grp=fpA, fit=(ta)(a1)(a5)] (gA) {};
 \end{scope}
 
 % FP2
-\node[sf=fpT, right=1.9cm of a1] (t1) {\textbf{Enregistrer}\\ MQTT vers PostgreSQL};
-\node[sf=fpT, below=of t1] (t2) {\textbf{Fusionner}\\ porte + radar + CO$_2$};
-\node[sf=fpT, below=of t2] (t3) {\textbf{Vérifier la présence}\\ passage et badge à $\pm$\SI{10}{s}};
-\node[sf=fpT, below=of t3] (t4) {\textbf{Prévoir}\\ CO$_2$ et occupation};
-\node[sf=fpT, below=of t4] (t5) {\textbf{Décider}\\ consignes et alertes};
+\node[sf=fpT, right=2.0cm of a1] (t1) {\textbf{Recevoir et stocker}\\ HTTP, base SQLite};
+\node[sf=fpT, below=of t1] (t2) {\textbf{Compter et émarger}\\ passages et badges};
+\node[sf=fpT, below=of t2] (t3) {\textbf{Diagnostiquer l'air}\\ débit réel, 5 causes};
+\node[sf=fpT, below=of t3] (t4) {\textbf{Prévoir sur 2 h}\\ CO$_2$ et effectifs};
+\node[sf=fpT, below=of t4] (t5) {\textbf{Décider}\\ ventilation, salle, tickets};
 \node[lab=fpT, above=0.12cm of t1] (tt) {FP2 Traiter \normalfont(serveur)};
 \begin{scope}[on background layer]
   \node[grp=fpT, fit=(tt)(t1)(t5)] (gT) {};
 \end{scope}
 
 % FP3
-\node[sf=fpC, right=1.9cm of t1] (c1) {\textbf{Lire les consignes}\\ registres Modbus};
-\node[sf=fpC, below=of c1] (c2) {\textbf{Piloter les sorties}\\ ventilateur, voyants \SI{24}{V}};
-\node[sf=fpC, below=of c2] (c3) {\textbf{Garder la sécurité}\\ repli, arrêt d'urgence};
+\node[sf=fpC, right=2.0cm of t1] (c1) {\textbf{Lire les consignes}\\ registres Modbus};
+\node[sf=fpC, below=of c1] (c2) {\textbf{Piloter la maquette}\\ ventilateur, vanne CO$_2$, LED, chauffage};
+\node[sf=fpC, below=of c2] (c3) {\textbf{Garder la sécurité}\\ arrêt d'urgence, manuel, repli};
 \node[lab=fpC, above=0.12cm of c1] (tc) {FP3 Commander \normalfont(S7-1200)};
 \begin{scope}[on background layer]
   \node[grp=fpC, fit=(tc)(c1)(c3)] (gC) {};
 \end{scope}
 
 % FP4
-\node[sf=fpI, below=1.25cm of c3] (i1) {\textbf{Écran de porte}\\ conseil d'aération};
-\node[sf=fpI, below=of i1] (i2) {\textbf{Tableau de bord}\\ énergie, occupation};
-\node[sf=fpI, below=of i2] (i3) {\textbf{Jumeau 3D + AR}\\ navigateur (WebXR)};
-\node[sf=fpI, below=of i3] (i4) {\textbf{Attestation CFA}\\ par demi-journée};
-\node[lab=fpI, above=0.12cm of i1] (ti) {FP4 Informer \normalfont(interfaces)};
+\node[sf=fpI, below=1.25cm of c3] (i1) {\textbf{Tableau de bord}\\ directeur, scolarité, enseignants};
+\node[sf=fpI, below=of i1] (i2) {\textbf{Émargement et export}\\ CSV pour le CFA};
+\node[sf=fpI, below=of i2] (i3) {\textbf{Tickets}\\ services techniques};
+\node[sf=fpI, below=of i3] (i4) {\textbf{Plan 3D de l'IUT}\\ cours, présents, air};
+\node[sf=fpI, below=of i4] (i5) {\textbf{Assistant IA}\\ questions en français};
+\node[lab=fpI, above=0.12cm of i1] (ti) {FP4 Informer \normalfont(site web)};
 \begin{scope}[on background layer]
-  \node[grp=fpI, fit=(ti)(i1)(i4)(gC.west |- i1)(gC.east |- i1), inner sep=0pt] (gI) {};
+  \node[grp=fpI, fit=(ti)(i1)(i5)(gC.west |- i1)(gC.east |- i1), inner sep=0pt] (gI) {};
 \end{scope}
 
 % Liaisons
-\draw[fl] (gA.east |- a3) -- node[above, font=\scriptsize, align=center]{Wi-Fi\\(MQTT)} (gT.west |- a3);
+\draw[fl] (gA.east |- a3) -- node[above, font=\scriptsize, align=center]{HTTP\\(JSON)} (gT.west |- a3);
 \draw[fl, {Stealth[length=2mm]}-{Stealth[length=2mm]}] (gT.east |- c2) -- node[above, font=\scriptsize, align=center]{Modbus\\TCP} (gC.west |- c2);
 \draw[fl] (gT.east |- t5) -- node[above, font=\scriptsize]{HTTP} (gI.west |- t5);
 \end{tikzpicture}
